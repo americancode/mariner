@@ -27,7 +27,10 @@ oidc:
   redirectUrl: https://mariner.127.0.0.1.sslip.io/auth/callback
 
 caBundle:
-  secretName: sslip-io-ca
+  sources:
+    - kind: Secret
+      name: sslip-io-ca
+      keys: [tls.crt]
 
 ingress:
   enabled: true

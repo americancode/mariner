@@ -50,8 +50,10 @@ Mariner must use the HTTPS issuer and callback:
   custom CA files directly into the Mariner container; the application
   appends them to the platform system CA pool, so public roots remain trusted
   and the combined pool is used for both OIDC and S3 TLS. Configure it with top-level
-  `caBundle.secretName` and/or `caBundle.configMapName`; every regular file
-  in those objects is appended regardless of filename.
+  `caBundle.sources`, a list of entries with `kind` (`Secret` or `ConfigMap`),
+  `name`, and optional `keys`. Omit `keys` or use `keys: []` to load every file in that
+  source. Each source is mounted separately, and each file may contain multiple
+  PEM certificates.
 
 OIDC credentials may come from an existing Secret using the map-shaped
 `existingSecret` value. Set `name`, `clientIdKey`, `clientSecretKey`, and
@@ -68,7 +70,7 @@ OIDC credentials may come from an existing Secret using the map-shaped
 `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `COOKIE_SECRET`. An empty object or empty `name` uses
 the chart-managed Secret and `oidc.clientId`/`oidc.clientSecret` values.
 
-Use `helm upgrade --install` with `image.repository=localhost/mariner`, `image.tag=local`, `image.pullPolicy=Never`, the HTTPS OIDC values, `caBundle.secretName=sslip-io-ca`, and the Traefik service ClusterIP as a host alias for `keycloak.127.0.0.1.sslip.io`.
+Use `helm upgrade --install` with `image.repository=localhost/mariner`, `image.tag=local`, `image.pullPolicy=Never`, the HTTPS OIDC values, `caBundle.sources[0].kind=Secret`, `caBundle.sources[0].name=sslip-io-ca`, `caBundle.sources[0].keys[0]=tls.crt`, and the Traefik service ClusterIP as a host alias for `keycloak.127.0.0.1.sslip.io`.
 
 ## Local credentials
 

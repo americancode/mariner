@@ -140,10 +140,21 @@ oidc:
     clientSecretKey: OIDC_CLIENT_SECRET
     cookieSecretKey: COOKIE_SECRET
 caBundle:
-  # Optional Secret and/or ConfigMap containing one or more PEM CA files.
-  # Filenames and keys are not significant; every regular file is appended to
-  # the image's system CA bundle, so public roots remain trusted as well.
-  # This global bundle is used for OIDC and S3 TLS.
+  # Secrets and ConfigMaps in the release namespace containing PEM CA files.
+  # Each source requires kind (Secret or ConfigMap) and name.
+  # Optional keys selects which files to mount;
+  # omit keys or use [] to mount every key/file in that source.
+  # Each file may contain multiple certificates. Non-certificate files are ignored.
+  # Sources have separate directories, so matching filenames do not collide.
+  # Certificates supplement system trust for both OIDC and S3 TLS.
+  sources: []
+  # - kind: Secret
+  #   name: private-ca
+  #   keys: [ca.crt, intermediate.pem]
+  # - kind: ConfigMap
+  #   name: additional-cas
+  # Deprecated single-source settings, used only when sources is empty.
+  # Prefer sources for new configurations.
   secretName: ""
   configMapName: ""
   # Custom CA files are mounted directly into the Mariner container and

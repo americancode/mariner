@@ -39,7 +39,10 @@ oidc:
   groupsClaim: groups
 
 caBundle:
-  secretName: sslip-io-ca
+  sources:
+    - kind: Secret
+      name: sslip-io-ca
+      keys: [tls.crt]
 
 ingress:
   enabled: true

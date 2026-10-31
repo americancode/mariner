@@ -152,11 +152,39 @@ extraVolumeMounts:
 
 `extraVolumes` is pod-scoped and is available to all containers. `extraVolumeMounts`
 and `audit.sidecar.extraVolumeMounts` add mounts to the Mariner container and audit
-sidecar respectively. CA files configured through `caBundle.secretName` or
-`caBundle.configMapName` are mounted directly into Mariner and combined with the
+sidecar respectively. CA files configured through `caBundle.sources`
+are mounted directly into Mariner and combined with the
 platform trust pool by the application. The chart keeps its containers under the
 restricted security context; custom volume types and mount settings must also
 comply with the cluster's PSA policy.
+
+Configure multiple CA sources in the release namespace with optional key selection:
+
+```yaml
+caBundle:
+  sources:
+    - kind: Secret
+      name: internal-ca
+      keys: [ca.crt, intermediate.pem]
+    - kind: Secret
+      name: partner-cas # All keys/files
+    - kind: ConfigMap
+      name: corporate-ca
+      keys: [roots.pem]
+    - kind: ConfigMap
+      name: additional-cas
+      keys: [] # All keys/files
+```
+
+Each source requires `kind: Secret` or `kind: ConfigMap` and a `name`.
+Omitting `keys` or setting it to `[]` mounts all files from that source. Each file
+may contain multiple PEM certificates; non-certificate files are ignored. Sources
+are mounted in separate directories so identical filenames do not collide. These
+certificates supplement system trust for both OIDC and S3 TLS. Selected keys must
+exist in their source. Restart Mariner pods after updating CA contents to reload
+trust. The deprecated `caBundle.secretName` and `caBundle.configMapName` settings
+remain supported when `sources` is empty; a nonempty `sources` list takes
+precedence over both legacy settings.
 
 Audit events use `log_type=audit` at the ingestion boundary and must not contain passwords, S3 secrets, JWTs, cookies, or object contents. Successful object upload, replace, and delete events include the SHA-256 digest of the exact object bytes. PostgreSQL is the durable audit record; Loki is the searchable operational copy. PostgreSQL-backed deployments do not require the application PVC; enable `persistence.enabled` when using SQLite so its vault survives restarts.
 

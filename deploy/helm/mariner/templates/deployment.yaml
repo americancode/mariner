@@ -1,3 +1,20 @@
+{{- $caSources := .Values.caBundle.sources | default list -}}
+{{- if not $caSources -}}
+{{- if .Values.caBundle.secretName -}}
+{{- $caSources = append $caSources (dict "kind" "Secret" "name" .Values.caBundle.secretName) -}}
+{{- end -}}
+{{- if .Values.caBundle.configMapName -}}
+{{- $caSources = append $caSources (dict "kind" "ConfigMap" "name" .Values.caBundle.configMapName) -}}
+{{- end -}}
+{{- end -}}
+{{- range $source := $caSources -}}
+{{- if not (has $source.kind (list "Secret" "ConfigMap")) -}}
+{{- fail "each caBundle source requires kind: Secret or ConfigMap" -}}
+{{- end -}}
+{{- if not $source.name -}}
+{{- fail "each caBundle source requires a name" -}}
+{{- end -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 {{- $imageTag := default .Chart.AppVersion .Values.image.tag }}
@@ -129,15 +146,13 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
-            {{- if or .Values.caBundle.secretName .Values.caBundle.configMapName }}
+            {{- if $caSources }}
+            {{- $caDirs := list }}
+            {{- range $index, $source := $caSources }}
+            {{- $caDirs = append $caDirs (printf "/etc/mariner-ca/source-%d" $index) }}
+            {{- end }}
             - name: SSL_CERT_DIR
-              {{- if and .Values.caBundle.secretName .Values.caBundle.configMapName }}
-              value: "/etc/mariner-ca/secret:/etc/mariner-ca/configmap"
-              {{- else if .Values.caBundle.secretName }}
-              value: "/etc/mariner-ca/secret"
-              {{- else }}
-              value: "/etc/mariner-ca/configmap"
-              {{- end }}
+              value: {{ join ":" $caDirs | quote }}
             {{- end }}
           readinessProbe:
             httpGet:
@@ -160,14 +175,9 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
-            {{- if .Values.caBundle.secretName }}
-            - name: ca-input-secret
-              mountPath: /etc/mariner-ca/secret
-              readOnly: true
-            {{- end }}
-            {{- if .Values.caBundle.configMapName }}
-            - name: ca-input-configmap
-              mountPath: /etc/mariner-ca/configmap
+            {{- range $index, $source := $caSources }}
+            - name: ca-input-{{ $index }}
+              mountPath: /etc/mariner-ca/source-{{ $index }}
               readOnly: true
             {{- end }}
             {{- with .Values.extraVolumeMounts }}
@@ -273,15 +283,22 @@ spec:
           {{- end }}
         - name: tmp
           emptyDir: {}
-        {{- if .Values.caBundle.secretName }}
-        - name: ca-input-secret
+        {{- range $index, $source := $caSources }}
+        - name: ca-input-{{ $index }}
+          {{- if eq $source.kind "Secret" }}
           secret:
-            secretName: {{ .Values.caBundle.secretName }}
-        {{- end }}
-        {{- if .Values.caBundle.configMapName }}
-        - name: ca-input-configmap
+            secretName: {{ $source.name | quote }}
+          {{- else }}
           configMap:
-            name: {{ .Values.caBundle.configMapName }}
+            name: {{ $source.name | quote }}
+          {{- end }}
+            {{- with $source.keys }}
+            items:
+              {{- range . }}
+              - key: {{ . | quote }}
+                path: {{ . | quote }}
+              {{- end }}
+            {{- end }}
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}

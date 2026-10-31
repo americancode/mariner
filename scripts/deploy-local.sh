@@ -58,7 +58,9 @@ helm upgrade --install mariner "$ROOT_DIR/deploy/helm/mariner" \
   --set oidc.clientId=mariner \
   --set oidc.clientSecret='MarinerClientSecret123!' \
   --set oidc.redirectUrl=https://mariner.127.0.0.1.sslip.io/auth/callback \
-  --set caBundle.secretName=sslip-io-ca \
+  --set 'caBundle.sources[0].kind=Secret' \
+  --set 'caBundle.sources[0].name=sslip-io-ca' \
+  --set 'caBundle.sources[0].keys[0]=tls.crt' \
   --set cookieSecret='local-cookie-secret-change-me-1234567890' \
   --set ingress.enabled=true \
   --set ingress.className=traefik \
