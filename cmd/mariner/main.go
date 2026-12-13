@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -67,8 +71,28 @@ func main() {
 		connectionAPI.Organizations = store.OrganizationRepository()
 		connectionAPI.ResolveOrganization = server.ResolveOrganization
 	}
+	httpServer := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           server.Router(),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    1 << 20,
+	}
+	shutdownSignal, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-shutdownSignal.Done()
+		shutdownContext, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := httpServer.Shutdown(shutdownContext); err != nil {
+			slog.Error("graceful HTTP shutdown failed", "error", err)
+			if closeErr := httpServer.Close(); closeErr != nil {
+				slog.Error("HTTP server close failed", "error", closeErr)
+			}
+		}
+	}()
 	slog.Info("mariner listening", "addr", cfg.Addr)
-	if err := http.ListenAndServe(cfg.Addr, server.Router()); err != nil {
+	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		slog.Error("HTTP server stopped", "error", err)
 		os.Exit(1)
 	}
